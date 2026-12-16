@@ -7,7 +7,7 @@
   <style>
     :root {
       --bg: #f4f7f6;
-      --surface: rgba(255, 255, 255, 0.88);
+      --surface: rgba(255, 255, 255, 0.9);
       --surface-solid: #ffffff;
       --surface-soft: #eef3f1;
       --ink: #16202a;
@@ -81,6 +81,18 @@
       font-weight: 500;
     }
 
+    button.cal-btn {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-color: #bfdbfe;
+      font-weight: 500;
+    }
+
+    button.cal-btn:hover {
+      background: #dbeafe;
+      border-color: #93c5fd;
+    }
+
     button.danger-btn {
       background: var(--danger-soft);
       color: var(--danger);
@@ -144,6 +156,60 @@
       min-height: 76px;
     }
 
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    .check-box {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      border: 1.5px solid rgba(22, 32, 42, 0.28);
+      background: var(--surface-solid);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .check-box::after {
+      content: "";
+      width: 5px;
+      height: 10px;
+      border: solid #ffffff;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg) scale(0);
+      transition: transform 0.12s ease;
+      margin-top: -1px;
+    }
+
+    .check-input:checked + .check-box {
+      background: var(--danger);
+      border-color: var(--danger);
+    }
+
+    .check-input:checked + .check-box::after {
+      transform: rotate(45deg) scale(1);
+    }
+
+    .check-input.accent-check:checked + .check-box {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
     .app-shell {
       max-width: 1040px;
       margin: 0 auto;
@@ -181,6 +247,7 @@
       place-items: center;
       font-weight: 700;
       font-size: 18px;
+      flex: 0 0 auto;
     }
 
     .brand h1 {
@@ -251,7 +318,6 @@
     }
 
     .search-box {
-      position: relative;
       margin-bottom: 10px;
     }
 
@@ -470,12 +536,10 @@
       font-weight: 500;
     }
 
-    .checkbox-custom {
-      width: 18px;
-      height: 18px;
-      accent-color: var(--danger);
-      cursor: pointer;
-      margin-top: 2px;
+    .note-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
       flex: 0 0 auto;
     }
 
@@ -639,7 +703,7 @@
         <div class="brand-badge">АЗ</div>
         <div>
           <h1>Анти-забыватель</h1>
-          <p>Контекст разговоров и важных деталей без тревожных списков задач</p>
+          <p>Тихая память о людях и делах · экспорт событий в календарь (.ics)</p>
         </div>
       </div>
 
@@ -653,7 +717,6 @@
     </header>
 
     <main class="grid-main">
-      <!-- Левая колонка: поиск, фильтры, массовое удаление и список людей -->
       <aside class="panel">
         <div class="panel-title">
           <span>Люди и контекст</span>
@@ -667,8 +730,9 @@
         <div id="tagsBar" class="tags-bar"></div>
 
         <div class="selection-toolbar">
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:0;">
-            <input id="toggleSelectPeople" type="checkbox" class="checkbox-custom" style="margin:0;" />
+          <label class="check-label" style="margin:0;">
+            <input id="toggleSelectPeople" type="checkbox" class="check-input" />
+            <span class="check-box"></span>
             <span>Выбрать людей</span>
           </label>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -685,14 +749,13 @@
         <div id="peopleList" class="people-list"></div>
       </aside>
 
-      <!-- Правая колонка: карточка выбранного человека и хронология заметок -->
       <section id="detailPanel" class="panel">
         <div class="empty-state">Выберите карточку слева или нажмите «+ Человек».</div>
       </section>
     </main>
   </div>
 
-  <!-- Экран блокировки при включённом пароле/PIN -->
+  <!-- Экран блокировки -->
   <div id="lockScreen" class="lock-screen" aria-modal="true" role="dialog">
     <div class="lock-card">
       <div class="brand-badge" style="margin:0 auto 12px;">АЗ</div>
@@ -706,31 +769,67 @@
     </div>
   </div>
 
-  <!-- Модальное окно: Онбординг / Как пользоваться -->
+  <!-- Модальное окно: Экспорт события в календарь (.ics) -->
+  <div id="calendarModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h2>Экспорт в календарь (.ics)</h2>
+      <p style="color:var(--muted);margin-top:0;font-size:13px;">
+        Скачается файл события — ваш календарь сам покажет системное уведомление в выбранное время.
+      </p>
+      <form id="calendarExportForm">
+        <div style="margin-bottom:10px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:4px;">Название события</label>
+          <input id="calTitleInput" type="text" required />
+        </div>
+        <div style="margin-bottom:10px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:4px;">Дата и время</label>
+          <input id="calDateTimeInput" type="datetime-local" required />
+        </div>
+        <div style="margin-bottom:10px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:4px;">Длительность (минут)</label>
+          <select id="calDurationSelect">
+            <option value="15">15 минут</option>
+            <option value="30" selected>30 минут</option>
+            <option value="60">1 час</option>
+          </select>
+        </div>
+        <div style="margin-bottom:10px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:4px;">Описание / контекст</label>
+          <textarea id="calDescInput"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="close-modal-btn">Отмена</button>
+          <button type="submit" class="primary">Скачать .ics</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Онбординг -->
   <div id="guideModal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal">
       <h2>Добро пожаловать в «Анти-забыватель»</h2>
       <p style="color:var(--muted);margin-top:0;">
-        Это спокойная шпаргалка для живого общения: без просроченных задач, красных счётчиков и навязчивых уведомлений.
+        Тихая шпаргалка для живого общения: без назойливых оповещений внутри приложения, а если нужно системное уведомление — просто выгрузите событие в календарь.
       </p>
 
       <div class="steps-grid">
         <div class="step-card">
           <strong>1. Как пользоваться</strong>
-          <span>Создайте карточку человека и закидывайте короткие факты после разговора — что любит, чем живёт, о чём договорились.</span>
+          <span>Создайте карточку человека и сохраняйте короткие факты после разговора — что любит, чем живёт, о чём договорились.</span>
         </div>
         <div class="step-card">
           <strong>2. Чем полезно</strong>
-          <span>Перед встречей или звонком открываете одну карточку и за пару секунд вспоминаете важные детали без блокнотов.</span>
+          <span>Перед встречей или звонком открываете карточку и за пару секунд вспоминаете главное. Нужное время можно отправить в календарь.</span>
         </div>
         <div class="step-card">
           <strong>3. Насколько безопасно</strong>
-          <span>Данные хранятся локально в вашем браузере (IndexedDB), экспортируются в JSON и могут шифроваться паролем через Web Crypto.</span>
+          <span>Данные лежат локально в вашем браузере (IndexedDB), экспортируются в JSON и могут шифроваться паролем через Web Crypto.</span>
         </div>
       </div>
 
       <div class="warning-box">
-        В базе уже оставлена одна запись с пометкой <strong>«пример»</strong> — чтобы вы сразу увидели логику работы. Её можно удалить в любой момент обычной или выборочной корзиной.
+        В базе оставлена одна запись с пометкой <strong>«пример»</strong> — её можно удалить в любой момент обычной или выборочной корзиной.
       </div>
 
       <div class="modal-actions">
@@ -739,7 +838,7 @@
     </div>
   </div>
 
-  <!-- Модальное окно: Создание / редактирование человека -->
+  <!-- Создание / редактирование человека -->
   <div id="personModal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal">
       <h2 id="personModalTitle">Новый человек</h2>
@@ -757,8 +856,9 @@
           <label style="display:block;font-size:13px;font-weight:600;margin-bottom:4px;">Важные даты / контекст</label>
           <input id="personDatesInput" type="text" placeholder="Например: день рождения 14 октября, защита проекта в пятницу" />
         </div>
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-top:8px;">
-          <input id="personPinnedInput" type="checkbox" class="checkbox-custom" style="margin:0;" />
+        <label class="check-label" style="margin-top:8px;font-size:13px;">
+          <input id="personPinnedInput" type="checkbox" class="check-input accent-check" />
+          <span class="check-box"></span>
           <span>Закрепить вверху списка</span>
         </label>
 
@@ -770,7 +870,7 @@
     </div>
   </div>
 
-  <!-- Модальное окно: Бэкап (JSON) и защита паролем/шифрованием -->
+  <!-- Бэкап и защита -->
   <div id="securityModal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal">
       <h2>Бэкап и защита данных</h2>
@@ -796,8 +896,9 @@
           <input id="securityPasswordInput" type="password" placeholder="Введите пароль (минимум 4 символа)" />
         </div>
 
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-bottom:8px;">
-          <input id="encryptNotesCheckbox" type="checkbox" class="checkbox-custom" style="margin:0;" />
+        <label class="check-label" style="margin-bottom:8px;font-size:13px;">
+          <input id="encryptNotesCheckbox" type="checkbox" class="check-input accent-check" />
+          <span class="check-box"></span>
           <span>Шифровать новые и сохранённые заметки этим паролем</span>
         </label>
 
@@ -817,7 +918,7 @@
     </div>
   </div>
 
-  <!-- Модальное окно: Подтверждение «Удалить всё» -->
+  <!-- Подтверждение «Удалить всё» -->
   <div id="deleteAllModal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal">
       <h2 style="color:var(--danger);">Удалить все данные?</h2>
@@ -872,6 +973,14 @@
     };
 
     const $ = (id) => document.getElementById(id);
+
+    function pluralNotes(n) {
+      const mod10 = n % 10;
+      const mod100 = n % 100;
+      if (mod10 === 1 && mod100 !== 11) return `${n} заметка`;
+      if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} заметки`;
+      return `${n} заметок`;
+    }
 
     function createTrashIcon() {
       const tpl = $("trashSvgTemplate");
@@ -965,7 +1074,6 @@
       return idbTx(storeName, "readwrite", (store) => store.delete(id));
     }
 
-    // --- Web Crypto: PIN / пароль и шифрование заметок ---
     function bytesToB64(buf) {
       const arr = new Uint8Array(buf);
       let s = "";
@@ -1052,7 +1160,101 @@
       return note.text || "";
     }
 
-    // --- Пример записи (ровно одна карточка и одна заметка с пометкой «пример») ---
+    // --- Экспорт события в календарь (.ics) ---
+    function formatIcsUtc(dateObj) {
+      const pad = (num) => String(num).padStart(2, "0");
+      return (
+        dateObj.getUTCFullYear() +
+        pad(dateObj.getUTCMonth() + 1) +
+        pad(dateObj.getUTCDate()) +
+        "T" +
+        pad(dateObj.getUTCHours()) +
+        pad(dateObj.getUTCMinutes()) +
+        pad(dateObj.getUTCSeconds()) +
+        "Z"
+      );
+    }
+
+    function escapeIcsText(str) {
+      return String(str || "")
+        .replace(/\\/g, "\\\\")
+        .replace(/\n/g, "\\n")
+        .replace(/;/g, "\\;")
+        .replace(/,/g, "\\,");
+    }
+
+    function openCalendarModalForNote(person, noteText) {
+      const baseTitle = person ? `${person.name}: заметка` : "Заметка — Анти-забыватель";
+      const cleanPreview = String(noteText || "").replace(/\s+/g, " ").trim();
+      const title = cleanPreview ? `${person ? person.name + " — " : ""}${cleanPreview.slice(0, 60)}` : baseTitle;
+
+      const d = new Date(Date.now() + 3600000);
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+
+      $("calTitleInput").value = title;
+      $("calDateTimeInput").value = d.toISOString().slice(0, 16);
+      $("calDurationSelect").value = "30";
+      $("calDescInput").value = [
+        person ? `Человек: ${person.name}` : "",
+        person && person.summary ? `Контекст: ${person.summary}` : "",
+        cleanPreview ? `Заметка: ${cleanPreview}` : ""
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      openModal("calendarModal");
+    }
+
+    $("calendarExportForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const title = $("calTitleInput").value.trim() || "Напоминание";
+      const dtVal = $("calDateTimeInput").value;
+      const durationMin = Number($("calDurationSelect").value) || 30;
+      const desc = $("calDescInput").value.trim();
+
+      const startLocal = new Date(dtVal);
+      if (Number.isNaN(startLocal.getTime())) {
+        showToast("Выберите корректную дату и время");
+        return;
+      }
+      const endLocal = new Date(startLocal.getTime() + durationMin * 60000);
+      const nowUtc = formatIcsUtc(new Date());
+      const startUtc = formatIcsUtc(startLocal);
+      const endUtc = formatIcsUtc(endLocal);
+      const uid = `anti-zabivatel-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@local`;
+
+      const icsContent = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Anti-Zabivatel//RU",
+        "BEGIN:VEVENT",
+        `UID:${uid}`,
+        `DTSTAMP:${nowUtc}`,
+        `DTSTART:${startUtc}`,
+        `DTEND:${endUtc}`,
+        `SUMMARY:${escapeIcsText(title)}`,
+        `DESCRIPTION:${escapeIcsText(desc)}`,
+        "BEGIN:VALARM",
+        "TRIGGER:-PT10M",
+        "ACTION:DISPLAY",
+        `DESCRIPTION:${escapeIcsText(title)}`,
+        "END:VALARM",
+        "END:VEVENT",
+        "END:VCALENDAR"
+      ].join("\r\n");
+
+      const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "anti-zabivatel-event.ics";
+      a.click();
+      URL.revokeObjectURL(url);
+
+      closeModal("calendarModal");
+      showToast("Файл .ics скачан — откройте его в календаре");
+    });
+
     async function seedExampleIfNeeded() {
       const existingPeople = await getAllFromStore("people");
       if (existingPeople.length === 0 && !prefs.exampleDismissed) {
@@ -1146,6 +1348,7 @@
           renderTagsBar();
           renderPeopleList();
           await renderDetailPanel();
+          hydrateTrashSlots();
         });
         bar.appendChild(btn);
       });
@@ -1200,17 +1403,27 @@
         row.className = "person-row" + (person.id === selectedPersonId ? " active" : "");
 
         if (selectPeopleMode) {
+          const lbl = document.createElement("label");
+          lbl.className = "check-label";
+          lbl.style.margin = "2px 0 0";
+          lbl.addEventListener("click", (e) => e.stopPropagation());
+
           const cb = document.createElement("input");
           cb.type = "checkbox";
-          cb.className = "checkbox-custom";
+          cb.className = "check-input";
           cb.checked = selectedPersonIds.has(person.id);
-          cb.addEventListener("change", (e) => {
-            e.stopPropagation();
+          cb.addEventListener("change", () => {
             if (cb.checked) selectedPersonIds.add(person.id);
             else selectedPersonIds.delete(person.id);
             $("selectedPeopleCount").textContent = String(selectedPersonIds.size);
           });
-          row.appendChild(cb);
+
+          const box = document.createElement("span");
+          box.className = "check-box";
+
+          lbl.appendChild(cb);
+          lbl.appendChild(box);
+          row.appendChild(lbl);
         }
 
         const main = document.createElement("div");
@@ -1250,7 +1463,7 @@
 
         const meta = document.createElement("div");
         meta.className = "person-meta";
-        meta.textContent = `${pNotes.length} заметок${person.dates ? " · " + person.dates : ""}`;
+        meta.textContent = `${pluralNotes(pNotes.length)}${person.dates ? " · " + person.dates : ""}`;
         main.appendChild(meta);
 
         const previewText = person.summary || (latest ? (latest.encrypted ? "Зашифрованная заметка" : latest.text) : "");
@@ -1334,6 +1547,12 @@
       editBtn.textContent = "Изменить";
       editBtn.addEventListener("click", () => openPersonModal(person));
 
+      const calCardBtn = document.createElement("button");
+      calCardBtn.type = "button";
+      calCardBtn.className = "cal-btn";
+      calCardBtn.textContent = "В календарь";
+      calCardBtn.addEventListener("click", () => openCalendarModalForNote(person, person.summary || person.dates || ""));
+
       const delPersonBtn = document.createElement("button");
       delPersonBtn.type = "button";
       delPersonBtn.className = "trash-btn";
@@ -1344,6 +1563,7 @@
       delPersonBtn.addEventListener("click", () => deletePersonById(person.id));
 
       actionsWrap.appendChild(editBtn);
+      actionsWrap.appendChild(calCardBtn);
       actionsWrap.appendChild(delPersonBtn);
 
       header.appendChild(titleWrap);
@@ -1360,21 +1580,19 @@
         panel.appendChild(sumBox);
       }
 
-      // Быстрая фиксация новой заметки
       const form = document.createElement("form");
       form.className = "quick-note-form";
       form.innerHTML = `
         <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Быстрая заметка за пару секунд</div>
         <textarea id="quickNoteInput" placeholder="Что важного сказали, подарили, посоветовали или обещали?" required></textarea>
         <div class="form-row">
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <select id="quickNoteTag" style="width:auto;min-width:150px;">
-              ${DEFAULT_TAGS.map((t) => `<option value="${t}">${t}</option>`).join("")}
-            </select>
-          </div>
+          <select id="quickNoteTag" style="width:auto;min-width:150px;">
+            ${DEFAULT_TAGS.map((t) => `<option value="${t}">${t}</option>`).join("")}
+          </select>
           <button type="submit" class="primary">Сохранить заметку</button>
         </div>
       `;
+
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const textVal = $("quickNoteInput").value.trim();
@@ -1400,16 +1618,16 @@
       });
       panel.appendChild(form);
 
-      // Панель выборочного удаления заметок
       const noteBar = document.createElement("div");
       noteBar.className = "selection-toolbar";
 
       const leftNoteBar = document.createElement("label");
-      leftNoteBar.style.cssText = "display:flex;align-items:center;gap:6px;cursor:pointer;margin:0;";
+      leftNoteBar.className = "check-label";
+      leftNoteBar.style.margin = "0";
+
       const cbSelectNotes = document.createElement("input");
       cbSelectNotes.type = "checkbox";
-      cbSelectNotes.className = "checkbox-custom";
-      cbSelectNotes.style.margin = "0";
+      cbSelectNotes.className = "check-input";
       cbSelectNotes.checked = selectNotesMode;
       cbSelectNotes.addEventListener("change", async () => {
         selectNotesMode = cbSelectNotes.checked;
@@ -1417,9 +1635,15 @@
         await renderDetailPanel();
         hydrateTrashSlots();
       });
+
+      const boxSelectNotes = document.createElement("span");
+      boxSelectNotes.className = "check-box";
+
       const lblNotes = document.createElement("span");
-      lblNotes.textContent = `Заметки (${personNotes.length}) · Выбрать для удаления`;
+      lblNotes.textContent = `${pluralNotes(personNotes.length)} · Выбрать для удаления`;
+
       leftNoteBar.appendChild(cbSelectNotes);
+      leftNoteBar.appendChild(boxSelectNotes);
       leftNoteBar.appendChild(lblNotes);
 
       const rightNoteBar = document.createElement("div");
@@ -1454,7 +1678,6 @@
       noteBar.appendChild(rightNoteBar);
       panel.appendChild(noteBar);
 
-      // Список заметок
       const nList = document.createElement("div");
       nList.className = "notes-list";
 
@@ -1469,29 +1692,37 @@
           item.className = "note-item";
 
           if (selectNotesMode) {
+            const lbl = document.createElement("label");
+            lbl.className = "check-label";
+            lbl.style.margin = "2px 0 0";
+
             const cb = document.createElement("input");
             cb.type = "checkbox";
-            cb.className = "checkbox-custom";
+            cb.className = "check-input";
             cb.checked = selectedNoteIds.has(n.id);
             cb.addEventListener("change", () => {
               if (cb.checked) selectedNoteIds.add(n.id);
               else selectedNoteIds.delete(n.id);
-              delSelectedNotesBtnUpdate();
+              const btn = rightNoteBar.querySelector("button.danger-btn");
+              if (btn) btn.textContent = `Удалить отмеченные (${selectedNoteIds.size})`;
             });
-            item.appendChild(cb);
+
+            const box = document.createElement("span");
+            box.className = "check-box";
+
+            lbl.appendChild(cb);
+            lbl.appendChild(box);
+            item.appendChild(lbl);
           }
 
-          function delSelectedNotesBtnUpdate() {
-            const btn = rightNoteBar.querySelector("button.danger-btn");
-            if (btn) btn.textContent = `Удалить отмеченные (${selectedNoteIds.size})`;
-          }
+          const readableText = await readNoteText(n);
 
           const body = document.createElement("div");
           body.className = "note-body";
 
           const txt = document.createElement("div");
           txt.className = "note-text";
-          txt.textContent = await readNoteText(n);
+          txt.textContent = readableText;
           body.appendChild(txt);
 
           const foot = document.createElement("div");
@@ -1521,6 +1752,18 @@
           body.appendChild(foot);
           item.appendChild(body);
 
+          const nActions = document.createElement("div");
+          nActions.className = "note-actions";
+
+          const calNoteBtn = document.createElement("button");
+          calNoteBtn.type = "button";
+          calNoteBtn.className = "cal-btn";
+          calNoteBtn.style.padding = "7px 10px";
+          calNoteBtn.style.fontSize = "12px";
+          calNoteBtn.textContent = "В календарь";
+          calNoteBtn.title = "Экспортировать заметку в календарь (.ics)";
+          calNoteBtn.addEventListener("click", () => openCalendarModalForNote(person, readableText));
+
           const delOneBtn = document.createElement("button");
           delOneBtn.type = "button";
           delOneBtn.className = "icon-btn trash-btn";
@@ -1529,7 +1772,10 @@
           delOneBtn.addEventListener("click", async () => {
             await deleteNoteById(n.id);
           });
-          item.appendChild(delOneBtn);
+
+          nActions.appendChild(calNoteBtn);
+          nActions.appendChild(delOneBtn);
+          item.appendChild(nActions);
 
           nList.appendChild(item);
         }
@@ -1562,7 +1808,6 @@
       await refreshState();
     }
 
-    // --- Модальные окна и действия ---
     function openModal(id) {
       $(id).classList.add("open");
     }
@@ -1683,12 +1928,11 @@
       await refreshState();
     });
 
-    // --- Бэкап JSON ---
     $("openSecurityBtn").addEventListener("click", () => {
       const lastTxt = prefs.lastBackupAt
         ? new Date(prefs.lastBackupAt).toLocaleString("ru-RU")
         : "ещё не выполнялся";
-      $("backupStatsText").textContent = `Карточек: ${people.length}, заметок: ${notes.length}. Последний бэкап: ${lastTxt}.`;
+      $("backupStatsText").textContent = `Карточек: ${people.length}, ${pluralNotes(notes.length)}. Последний бэкап: ${lastTxt}.`;
       $("encryptNotesCheckbox").checked = Boolean(prefs.security.encryptNotes);
       $("securityPasswordInput").value = "";
       openModal("securityModal");
@@ -1745,14 +1989,13 @@
           }
         }
         closeModal("securityModal");
-        showToast(`Импортировано: ${addedP} карточек, ${addedN} заметок`);
+        showToast(`Импортировано: ${addedP} карточек, ${pluralNotes(addedN)}`);
         await refreshState();
       } catch (err) {
         showToast("Не удалось прочитать файл резервной копии");
       }
     });
 
-    // --- Защита паролем ---
     $("saveSecurityBtn").addEventListener("click", async () => {
       const pass = $("securityPasswordInput").value;
       const encNotes = $("encryptNotesCheckbox").checked;
