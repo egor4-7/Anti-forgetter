@@ -101,6 +101,8 @@
     .person-preview { font-size: 13px; color: var(--ink); margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
     .card-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+    .card-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    @media (max-width: 520px) { .card-actions button { padding:8px 10px; font-size:13px; } }
     .card-title { margin: 0; font-size: 21px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .summary-box { background: #f3f9f8; border: 1px solid rgba(15, 118, 110, 0.2); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
     .summary-label { font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
@@ -165,6 +167,7 @@
         <span id="bgStatus" class="status-pill">Фон: проверка...</span>
         <span id="storageStatus" class="status-pill">Локально · IndexedDB v2</span>
         <button id="openGuideBtn" class="soft" type="button">Как устроено</button>
+        <button id="openHowToBtn" class="soft" type="button">Пошагово</button>
         <button id="openSecurityBtn" type="button">Бэкап и защита</button>
         <button id="lockNowBtn" type="button" style="display:none;">Заблокировать</button>
         <button id="addPersonBtn" class="primary" type="button">+ Человек</button>
@@ -232,6 +235,34 @@
         <div style="margin-bottom:10px;"><label style="display:block;font-size:13px;font-weight:600;margin-bottom:4px;">Описание</label><textarea id="calDescInput"></textarea></div>
         <div class="modal-actions"><button type="button" class="close-modal-btn">Отмена</button><button type="submit" class="primary">Скачать .ics</button></div>
       </form>
+    </div>
+  </div>
+
+  <!-- Пошаговое окно -->
+  <div id="howToModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h2>Как пошагово делать</h2>
+      <div class="steps-grid">
+        <div class="step-card">
+          <strong>1. Карточка и порог</strong>
+          <span>Создайте человека, задайте «Напоминать, если не общались» и добавьте связи с общими знакомыми.</span>
+        </div>
+        <div class="step-card">
+          <strong>2. Хронология и срок</strong>
+          <span>После звонка или встречи добавьте запись. Для обещаний выберите «Договорённость» и укажите срок.</span>
+        </div>
+        <div class="step-card">
+          <strong>3. Реальное уведомление</strong>
+          <span>Нажмите «В календарь» у договорённости или карточки, скачайте <code>.ics</code> и откройте в Календаре телефона.</span>
+        </div>
+        <div class="step-card">
+          <strong>4. Бэкап и проверка</strong>
+          <span>Выгрузите <code>.enc.json</code> по паролю (или <code>.json</code> как в базе) и проверьте релиз в приватной вкладке.</span>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="close-modal-btn">Закрыть</button>
+      </div>
     </div>
   </div>
 
@@ -502,9 +533,10 @@
     const formatIcsUtc = (d) => [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()].map((n) => String(n).padStart(2, "0")).join("") + "T" + [d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()].map((n) => String(n).padStart(2, "0")).join("") + "Z";
     const escapeIcsText = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/;/g, "\\;").replace(/,/g, "\\,");
 
-    function openCalendarModalForNote(person, noteText) {
+    function openCalendarModalForNote(person, noteText, dueAt = null) {
       const clean = String(noteText || "").replace(/\s+/g, " ").trim();
-      const d = new Date(Date.now() + 3600000); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      const baseTs = dueAt && Number(dueAt) > 0 ? Number(dueAt) : (Date.now() + 3600000);
+      const d = new Date(baseTs); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
       $("calTitleInput").value = clean ? `${person ? person.name + " — " : ""}${clean.slice(0, 60)}` : (person ? `${person.name}: встреча` : "Напоминание");
       $("calDateTimeInput").value = d.toISOString().slice(0, 16);
       $("calDurationSelect").value = "30";
@@ -640,7 +672,7 @@
       titleWrap.append(h2);
       if (person.dates) titleWrap.append(Object.assign(document.createElement("div"), { className: "person-meta", textContent: person.dates }));
 
-      const actionsWrap = document.createElement("div"); actionsWrap.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;";
+      const actionsWrap = document.createElement("div"); actionsWrap.className = "card-actions";
       const editBtn = Object.assign(document.createElement("button"), { type: "button", textContent: "Изменить" }); editBtn.onclick = () => openPersonModal(person);
       const calBtn = Object.assign(document.createElement("button"), { type: "button", className: "cal-btn", textContent: "В календарь" }); calBtn.onclick = () => openCalendarModalForNote(person, person.summary || person.dates || "");
       const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "trash-btn"; delBtn.append(createTrashIcon(), Object.assign(document.createElement("span"), { textContent: "Удалить" })); delBtn.onclick = () => deletePersonById(person.id);
@@ -694,7 +726,7 @@
             <option value="note">Заметка</option><option value="call">Звонок</option><option value="meeting">Встреча</option><option value="promise">Договорённость</option>
           </select>
           <select id="quickNoteTag" style="width:auto;min-width:140px;">${DEFAULT_TAGS.map((t) => `<option value="${t}">${t}</option>`).join("")}</select>
-          <input id="quickNoteDue" type="date" style="width:auto;" title="Срок договорённости (опционально)" />
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);"><span>Срок:</span><input id="quickNoteDue" type="date" style="width:auto;padding:7px 9px;" title="Срок договорённости (опционально)" /></label>
           <button type="submit" class="primary">Сохранить</button>
         </div>
       `;
@@ -749,7 +781,7 @@
 
         const nAct = document.createElement("div"); nAct.className = "note-actions";
         const calN = Object.assign(document.createElement("button"), { type: "button", className: "cal-btn", textContent: "В календарь" }); calN.style.cssText = "padding:7px 10px;font-size:12px;";
-        calN.onclick = () => openCalendarModalForNote(person, readableText);
+        calN.onclick = () => openCalendarModalForNote(person, readableText, n.dueAt);
         const delN = document.createElement("button"); delN.type = "button"; delN.className = "icon-btn trash-btn"; delN.appendChild(createTrashIcon());
         delN.onclick = async () => { await deleteRecord("notes", n.id); showToast("Запись удалена"); await refreshState(); };
         nAct.append(calN, delN); item.appendChild(nAct);
@@ -893,6 +925,7 @@
     };
     $("dismissHomeTipBtn").onclick = () => { prefs.homeTipDismissed = true; savePrefs(); renderHomeTipBanner(); };
     $("openGuideBtn").onclick = () => openModal("guideModal");
+    $("openHowToBtn").onclick = () => openModal("howToModal");
     $("closeGuideBtn").onclick = () => { prefs.onboarded = true; savePrefs(); closeModal("guideModal"); };
 
     async function init() {
